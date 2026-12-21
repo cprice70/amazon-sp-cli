@@ -217,7 +217,12 @@ describe("orders commands", () => {
     registerOrdersCommands(program, mockClient, resolveMarketplaceId);
 
     await program.parseAsync([
-      "node", "test", "orders", "list", "--status", "UNSHIPPED,partially_shipped,PartiallyShipped",
+      "node",
+      "test",
+      "orders",
+      "list",
+      "--status",
+      "UNSHIPPED,partially_shipped,PartiallyShipped",
     ]);
 
     expect(mockCallAPI).toHaveBeenCalledWith(
