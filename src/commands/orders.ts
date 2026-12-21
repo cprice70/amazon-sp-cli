@@ -1,4 +1,4 @@
-import type { Command } from "commander";
+import { InvalidArgumentError, type Command } from "commander";
 import type { SellingPartner } from "amazon-sp-api";
 import { printTable, printJson, colorState, formatCurrency } from "../output.js";
 import { runCommand } from "../errors.js";
@@ -82,12 +82,38 @@ function formatOrderDetail(order: OrderRecord): void {
   console.log("");
 }
 
+/** Orders v0 OrderStatuses enum. The API is case-sensitive and rejects any other casing. */
+const ORDER_STATUSES = [
+  "PendingAvailability",
+  "Pending",
+  "Unshipped",
+  "PartiallyShipped",
+  "Shipped",
+  "InvoiceUnconfirmed",
+  "Canceled",
+  "Unfulfillable",
+] as const;
+
+const ORDER_STATUS_BY_KEY = new Map<string, string>(
+  ORDER_STATUSES.map((status) => [status.toLowerCase(), status])
+);
+
+/** Normalize user input (any casing, optional `_` or `-`) to the exact enum value. */
 function parseStatuses(value: string | undefined): string[] | undefined {
   if (!value) return undefined;
   const statuses = value
     .split(",")
-    .map((status) => status.trim().toUpperCase())
-    .filter(Boolean);
+    .map((status) => status.trim())
+    .filter(Boolean)
+    .map((status) => {
+      const match = ORDER_STATUS_BY_KEY.get(status.replace(/[_\s-]/g, "").toLowerCase());
+      if (!match) {
+        throw new InvalidArgumentError(
+          `Unknown order status "${status}". Valid: ${ORDER_STATUSES.join(", ")}.`
+        );
+      }
+      return match;
+    });
   return statuses.length > 0 ? statuses : undefined;
 }
 
@@ -124,7 +150,7 @@ export function registerOrdersCommands(
     .description("List orders")
     .option(
       "--status <statuses>",
-      "Filter by order status, comma-separated (PENDING,UNSHIPPED, ...)"
+      "Filter by order status, comma-separated, any case (Unshipped,PartiallyShipped,Pending,Shipped,Canceled, ...)"
     )
     .option("--start <date>", "ISO date string for CreatedAfter")
     .option("--end <date>", "ISO date string for CreatedBefore")

@@ -204,9 +204,49 @@ describe("orders commands", () => {
 
     expect(mockCallAPI).toHaveBeenCalledWith(
       expect.objectContaining({
-        query: expect.objectContaining({ OrderStatuses: ["PENDING", "UNSHIPPED"] }),
+        query: expect.objectContaining({ OrderStatuses: ["Pending", "Unshipped"] }),
       })
     );
+  });
+
+  it("orders list maps --status in any casing to the exact API enum", async () => {
+    mockCallAPI.mockResolvedValueOnce({ Orders: [] });
+
+    const program = new Command();
+    program.exitOverride();
+    registerOrdersCommands(program, mockClient, resolveMarketplaceId);
+
+    await program.parseAsync([
+      "node",
+      "test",
+      "orders",
+      "list",
+      "--status",
+      "UNSHIPPED,partially_shipped,PartiallyShipped",
+    ]);
+
+    expect(mockCallAPI).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.objectContaining({
+          OrderStatuses: ["Unshipped", "PartiallyShipped", "PartiallyShipped"],
+        }),
+      })
+    );
+  });
+
+  it("orders list rejects an unknown --status before calling the API", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+
+    const program = new Command();
+    program.exitOverride();
+    registerOrdersCommands(program, mockClient, resolveMarketplaceId);
+
+    await program
+      .parseAsync(["node", "test", "orders", "list", "--status", "Bogus"])
+      .catch(() => {});
+
+    expect(mockCallAPI).not.toHaveBeenCalled();
   });
 
   it("orders get prints a labeled summary with currency, items, and ship-to", async () => {
